@@ -98,7 +98,7 @@ public partial class RedisBackplane
 			{
 				await OnMessageAsync(message).ConfigureAwait(false);
 			});
-		}).ConfigureAwait(false);
+		}, _options.SubscribeFlags).ConfigureAwait(false);
 	}
 
 	/// <inheritdoc/>
@@ -106,7 +106,9 @@ public partial class RedisBackplane
 	{
 		_incomingMessageHandler = null;
 		_incomingMessageHandlerAsync = null;
-		_subscriber?.Unsubscribe(_channel);
+		// NOTE: NO DemandMaster HERE: AFTER A FAILOVER THE SERVER HOLDING THE SUBSCRIPTION CAN BE A REPLICA,
+		// AND UNSUBSCRIBING A DemandMaster SUBSCRIPTION WOULD THEN THROW (SEE StackExchange.Redis #3465)
+		_subscriber?.Unsubscribe(_channel, null, CommandFlags.None);
 		_subscriptionOptions = null;
 
 		Disconnect();
@@ -125,7 +127,7 @@ public partial class RedisBackplane
 
 		token.ThrowIfCancellationRequested();
 
-		await _subscriber!.PublishAsync(_channel, value).ConfigureAwait(false);
+		await _subscriber!.PublishAsync(_channel, value, _options.PublishFlags).ConfigureAwait(false);
 	}
 
 	private async ValueTask OnReconnectAsync(object? sender, ConnectionFailedEventArgs e)
