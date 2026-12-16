@@ -108,7 +108,7 @@ https://github.com/ZiggyCreatures/FusionCache/compare/main...ljonkman:FusionCach
    (seredis/StackExchange.Redis#3465).
 3. Raise the backplane's StackExchange.Redis reference to 3.5.0; with 3.4.35, point 1 does not help reliably.
 
-With this fix, the same repro (on that branch, StackExchange.Redis 3.5.0, 10 failovers ~50 s apart):
+With this fix, the same repro run against the fix branch (StackExchange.Redis 3.5.0, 10 failovers ~50 s apart):
 
 | Backplane | Still broken when the next failover happened | Missed notifications |
 |---|---|---|
