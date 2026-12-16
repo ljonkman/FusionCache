@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<IsPackable>false</IsPackable>
+		<!-- Pick another StackExchange.Redis version with -p:StackExchangeRedisVersion=3.5.0 (not lower than the backplane's own) -->
+		<StackExchangeRedisVersion Condition="'$(StackExchangeRedisVersion)' == ''">3.4.35</StackExchangeRedisVersion>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<!-- Built from source, so a change to RedisBackplane can be checked with this repro right away -->
+		<ProjectReference Include="..\..\src\ZiggyCreatures.FusionCache\ZiggyCreatures.FusionCache.csproj" />
+		<ProjectReference Include="..\..\src\ZiggyCreatures.FusionCache.Backplane.StackExchangeRedis\ZiggyCreatures.FusionCache.Backplane.StackExchangeRedis.csproj" />
+		<PackageReference Include="StackExchange.Redis" Version="$(StackExchangeRedisVersion)" />
+	</ItemGroup>
+
+</Project>

@@ -1,0 +1,80 @@
+# Redis 7 with one master, two replicas and three Sentinels, plus the repro app.
+# Fixed IPs so Sentinel, Redis and the app all see the same addresses.
+#   docker compose up --build --abort-on-container-exit --exit-code-from app-se350
+
+x-redis: &redis
+  image: redis:7.0.15
+x-sentinel-command: &sentinel-command
+  - sh
+  - -c
+  - |
+    printf 'port 26379\nsentinel monitor mymaster 172.30.0.11 6379 2\nsentinel down-after-milliseconds mymaster 3000\nsentinel failover-timeout mymaster 10000\nsentinel parallel-syncs mymaster 1\n' > /tmp/sentinel.conf
+    exec redis-sentinel /tmp/sentinel.conf
+
+services:
+  redis-1:
+    <<: *redis
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks: { repro: { ipv4_address: 172.30.0.11 } }
+  redis-2:
+    <<: *redis
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--replicaof", "172.30.0.11", "6379"]
+    networks: { repro: { ipv4_address: 172.30.0.12 } }
+  redis-3:
+    <<: *redis
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--replicaof", "172.30.0.11", "6379"]
+    networks: { repro: { ipv4_address: 172.30.0.13 } }
+
+  sentinel-1:
+    <<: *redis
+    command: *sentinel-command
+    depends_on: [redis-1, redis-2, redis-3]
+    networks: { repro: { ipv4_address: 172.30.0.21 } }
+  sentinel-2:
+    <<: *redis
+    command: *sentinel-command
+    depends_on: [redis-1, redis-2, redis-3]
+    networks: { repro: { ipv4_address: 172.30.0.22 } }
+  sentinel-3:
+    <<: *redis
+    command: *sentinel-command
+    depends_on: [redis-1, redis-2, redis-3]
+    networks: { repro: { ipv4_address: 172.30.0.23 } }
+
+  # Two copies of the repro app, built against different StackExchange.Redis versions, see the same failovers.
+  # The "driver" triggers them; the "observer" only watches.
+  app-se3435:
+    build:
+      context: ../..
+      dockerfile: tests/ZiggyCreatures.FusionCache.BackplaneSentinelRepro/Dockerfile
+      args:
+        STACKEXCHANGE_REDIS_VERSION: "3.4.35"
+    depends_on: [sentinel-1, sentinel-2, sentinel-3]
+    environment:
+      SENTINELS: 172.30.0.21:26379,172.30.0.22:26379,172.30.0.23:26379
+      MASTER_NAME: mymaster
+      ROLE: driver
+      APP_LABEL: se3435
+      FAILOVERS: "10"
+      ROUNDS_PER_FAILOVER: "20"
+    networks: { repro: { ipv4_address: 172.30.0.30 } }
+
+  app-se350:
+    build:
+      context: ../..
+      dockerfile: tests/ZiggyCreatures.FusionCache.BackplaneSentinelRepro/Dockerfile
+      args:
+        STACKEXCHANGE_REDIS_VERSION: "3.5.0"
+    depends_on: [sentinel-1, sentinel-2, sentinel-3]
+    environment:
+      SENTINELS: 172.30.0.21:26379,172.30.0.22:26379,172.30.0.23:26379
+      MASTER_NAME: mymaster
+      ROLE: observer
+      APP_LABEL: se350
+    networks: { repro: { ipv4_address: 172.30.0.31 } }
+
+networks:
+  repro:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
